@@ -1,0 +1,50 @@
+from fastapi import FastAPI,HTTPException,APIRouter,Request, Body
+from ServiceTelemetryCollector.models.models_pydantic_structures.pump_models_all import *
+from ServiceTelemetryCollector.models.models_pydantic_structures.pump_model_template import PumpTelemetryTemplate
+from ServiceTelemetryCollector.models.models_pydantic_structures.raw_telemetry_incoming import RawTelemetry_IN
+import datetime,uuid,json, asyncio
+from ServiceTelemetryCollector.settings.kafka_in_out import kafka_out_cfg
+from ServiceTelemetryCollector.settings.api_setting import DETAILED_LOGS
+router = APIRouter(prefix='/api',tags=['api'])
+
+#main function:
+#recive data by httpx, validate at entry - httpx_template, another validation do data istelf
+#send as data by kafka (we not validat eit again)
+@router.post("/telemetrydata/")
+async def get_telemetry(request: Request,data: dict = Body(...)): 
+    try:
+        validate_data = RawTelemetry_IN(**data)
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Invalid payload structure: {e}")
+            
+
+    #string  -> list[dicts{}]
+    raw_data_json = json.loads(validate_data.raw_data)
+    if DETAILED_LOGS:print(f"Incoming data: {raw_data_json}")
+
+    #get specific pydantic model for that kind of pump
+    get_pump_pydantic_model: PumpTelemetryTemplate = MODEL_MAP[validate_data.model]
+
+    #get producer from app.
+    producer = request.app.state.producer
+
+    #if 'data' is list (batch)- fine, if one row -> send it to list
+    events_to_send = raw_data_json if isinstance(raw_data_json,list) else [raw_data_json]
+    tasks = []  
+    for el in events_to_send:
+        #dict -> pydantic
+        
+        validated_model  = get_pump_pydantic_model.model_validate(el)
+        
+        if DETAILED_LOGS: print(f"Data sent: topic: {kafka_out_cfg['KAFKA_TOPIC_PRODUCER']}, key: {(validated_model.device_id)}, value: {validated_model.model_dump_json()}")
+        tasks.append(producer.send(
+                topic=  kafka_out_cfg['KAFKA_TOPIC_PRODUCER'],
+                key=    (validated_model.device_id).encode('utf-8'),
+                value=  validated_model.model_dump_json().encode('utf-8')
+                ))
+       
+  
+
+    await asyncio.gather(*tasks)
+    return {"status": "accepted"}
+    
