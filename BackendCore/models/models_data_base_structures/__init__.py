@@ -1,2 +1,7 @@
 from .tab_notification import Notification_tab
 from .tab_water_structure import db_WaterTanks,db_TanksFeatures
+from .tab_pump_in_water_tank import Pumps_in_water_tanks
+from .tab_maintenence_data import MaintenenceData_tab
+from .tab_pump_models import Pump_models
+from .tab_raw_telemetry_data import Raw_telemetry
+from .tab_container_list import Container_list

@@ -1,5 +1,6 @@
-from sqlalchemy import Column,Integer,String
+from sqlalchemy import Column,Integer,String,ForeignKey
 from BackendCore.models.base import Base
+from sqlalchemy.orm import relationship
 
 class db_WaterTanks(Base):
     __tablename__='water_tanks'
@@ -8,6 +9,7 @@ class db_WaterTanks(Base):
     name = Column(String)
     capacity = Column(Integer,default=-1)
     owner = Column(String)
+    pumps_in_water_tanks = relationship("Pumps_in_water_tanks",back_populates="water_tank")
 
     def __eq__(self, other):
         if self.tank_tag == other.tank_tag and self.name == other.name and \

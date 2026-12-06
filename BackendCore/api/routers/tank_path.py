@@ -1,4 +1,4 @@
-from fastapi import FastAPI,HTTPException,APIRouter,Depends
+from fastapi import HTTPException,APIRouter,Depends,Response
 from BackendCore.models.models_pydantic_structures.water_structure import *
 from BackendCore.models.models_data_base_structures.tab_water_structure import db_TanksFeatures,db_WaterTanks
 from BackendCore.models.models_data_base_structures.tab_notification import Notification_tab
@@ -11,18 +11,6 @@ from sqlalchemy.orm import Session
 import datetime,uuid
 
 router = APIRouter(prefix="/tank",tags=['tanks'])
-    
-# orgins = [
-#     "http://localhost:3000"
-# ]
-
-# app.add_middleware(
-#     CORSMiddleware,
-#     allow_origins=orgins,
-#     allow_credentials=True,
-#     allow_methods=["*"],
-#     allow_headers=["*"]
-# )
 
 WTF_LIST_OF_ATTR_TO_SET= list(WaterTankFeatures.model_fields.keys())[1:]
 
@@ -74,6 +62,7 @@ def add_two_tanks_and_features(db:Session = Depends(get_db)):
     db.commit()
     print(f"Log[{maitenence_wt1.correlation_id}][{wt1.tank_tag}] - WT and WTF created")
     print(f"Log[{maitenence_wt2.correlation_id}][{wt2.tank_tag}] - WT and WTF created")
+    return Response(status_code=200)
 
 @router.get("/showallfeatures",response_model=list[WaterTankFeatures])
 def get_show_all_water_containers_features(db:Session = Depends(get_db)):
@@ -84,6 +73,7 @@ def get_show_all_water_containers_features(db:Session = Depends(get_db)):
 def get_show_all_water_containers(db:Session = Depends(get_db)):
     repo = RepositoryWaterTank(db)    
     return [Mapper_WaterTanks.db_to_dta(el) for el in repo.select_all()]
+
 
 @router.post("/create",response_model=WaterTank)
 def post_create_tank(watertank_creation:WaterTankCreation,db:Session = Depends(get_db)):
@@ -167,7 +157,7 @@ def post_feature_turnOff_turnOn(tank_tag:str,feature_name:str,db:Session = Depen
         db_notifaction = RepositoryNotification_tab(db)
         db_notifaction.add(notif)
 
-        db.commit()
+        db.commit()        
         if return_dict is None:
                         raise HTTPException(status_code=400, detail=f"Tank: {tank_tag} do not exist")      
         return WaterTankOneFeatureStatus(feature_name=feature_name,feature_status=bool(return_dict['next_value']))       

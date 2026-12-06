@@ -6,6 +6,7 @@ click==8.4.1
 colorama==0.4.6
 confluent-kafka==2.15.0
 testcontainers[kafka]
+docker==7.2.0
 dnspython==2.8.0
 email-validator==2.3.0
 fastapi==0.138.0
