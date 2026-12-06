@@ -25,6 +25,9 @@ db_password*
 db_postgres_db*
 db_user*
 
+#api
+api_key*
+
 *.db
 *.pyc
 *.rsuser
