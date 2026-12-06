@@ -1,5 +1,3 @@
-#how: order: provider -> terraform -> variables -> main -> network -> security -> messaging -> database
-
 terraform {
   backend "azurerm" {
     resource_group_name  = "rg-terraform-state"

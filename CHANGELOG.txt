@@ -51,21 +51,67 @@ futher services updates are on stand by, they will be introduce after azure will
   todo: when sms_service is turining on/off there is no message to front about that action, or sms 
         this should be done after change in db in ServiceDbtoKafka - because signal about change didnt reached ServiceSMS
         should ServiceSMS send email with "You activated SmsService" , also frontend should have some message with confirmaiton 
-  todo: unify template status on microservices - each service contain txt with version.
-        ServiceTurnOnWaterTank (v1.0)     - is fully generic, unify and maintainable by dedicated class and controlled by settings
-        SmsService (v0.7)                 - is generic but logic is hardcoded and setting only partialy allow to control service
-        ServiceNotificetionCenter(v0.4)   - that was first version of generic template, is cranky, and require work
-        ServiceDBtoKafka(v0.1)            - raw service, without anything generic and customable
-        BackendCore(v0.8)                 - it is mostly api, but kafka part require some work to be more custom
+template status on microservices:
+    ServiceTurnOnWaterTank (v1.0)     - is fully generic, unify and maintainable by dedicated class and controlled by settings
+    SmsService (v0.7)                 - is generic but logic is hardcoded and setting only partialy allow to control service
+    ServiceNotificetionCenter(v0.4)   - that was first version of generic template, is cranky, and require work
+    ServiceDBtoKafka(v0.1)            - raw service, without anything generic and customable
+    BackendCore(v0.8)                 - it is mostly api, but kafka part require some work to be more custom
 todo:(notification-center) - split db_cfg , env loading and connstring assambly move to setting, import it to db_cfg.py ->db_session.py , fix dependency
 todo:(workflow ACR): fix pushing - it shouls push only one contained, this which was changed- not all
 
-todo: BackendCore - tests - they need rework and adjust for check if kafka msg are recived
-todo: ServiceDBtoKafka - tests - they ahve to be created like from scratch 
+todo: test part:
+  BackendCore - tests - they need rework and adjust for check if kafka msg are recived
+todo: ServiceDBtoKafka - tests - they ahve to be created from scratch 
 todo: BackendCore - switch db connection from sync to async to avoid  "stopping" api during db connection 
 todo: add tests to ServiceDBtoKafka, BackendCore
 
+add service: 
+add 2:
+add models with MQTT communication, prepare docker container to symuate IOT and pure communication
+add  MQTT broker, to catch iot communication 
+add service to translate incomming date into pydantic schema from kafka conneciton
 
+
+
+
+
+
+
+stage 24 - milestone - Docker-out-of-Docker (DooD) 
+done(BackendCore): container on demand - endpoint: /api/turn_on_pump/ - (required auth) - will get telemetry setting json
+                    and will craete child container for "pump" and it sensors, info about that will be send to tab_container_list 
+done(BackendCore): endpoint: /api/delete_pump/ - (required auth) - will stop and delete container 
+                    info about that will be send to tab_container_list 
+done(BackendCore): sensorTemplate -used as img for "pump-s" containers,  api address is passed by env variable, 
+                    data generator parameters passed by validated json from api 
+done(database): new table tab_container_list: keep data about  created and working containers with it setting
+done(sensorTemplate): generator logic keept in sensor is also used as historic_generator with function wrapper and is used  
+                    on /api/create_data/
+done(BackendCore): add api router  'devices' with option to generate  data for given pump  for n days and parameters,
+                    incoming parsameters are validated by pydantic schema
+done(BackendCore): /devices/create_data - secured by auth with X-API 
+
+stage 23:
+done(new service ServiceTelemetryToDB): async kafka collecting data, validating it, sending in batches to db
+done(ServiceTelemetryToDB ): Dead Letter Queue(DLQ) -> save in same table, data as string with model = CORRUPTED 
+done(new service ServiceTelemetryCollector): async fast api waiting for raw stream/batch data from pumps and send it futher by kafka
+done(new template_service) - stream/batch pump generator in real time, pumps defails fixed, send by httpx, proggrammed by attr during start
+      like: #-batch -interval 30sec -batch_size 50 -model pump_a2 -pump_on -device_id pump-002
+            #-stream -interval 10sec -model pump_m2 -device_id pump-001
+done(new template_service)  - add additional parameters to generate same data but historically 
+      like: #-batch -interval 30sec -batch_size 50 -model pump_a2 -pump_on -device_id pump-002 -generate_history 1d
+            #-stream -interval 10sec -model pump_m2 -device_id pump-001 -generate_history 1d 
+done (backend_core):new table ans schema raw.telemetry_data - where all data (corrupted too) from sensol will land (saved by ServiceTelemetryToDB)
+done (backend_core)add db additional tables: pump__models, sensor_data_raw_data
+done (backend_core)add db new field: device_id - sensor have to has unique id created during sensor creation (will be passed to sensor during creation/data generation)
+done (backend_core)dd prepare pytandic contract for data expected from each sensor_model
+done(db):
+  new table: pump_model - const data
+  new table: pump_in_water_tank - fk from pump_models, fk from water_tank
+  new schema: raw
+  new table: raw.telemetry_data 
+  tab edit : water_tank - fk from pump_in_water_tank
 
 stage 22:
 done(terraform): make infrastructure export to terraform file, work with it, divede it by types, check how it works (it does not) 
@@ -74,6 +120,37 @@ done(azure): add terraform state to bloob for terraform state and join both
 done(terraform): prepare azure key vault to keep variables
 done(terraform): prepare versioning system by adding dev/uat/prod to terraform variable
 done(terraform): succesfully configure whole app infrastructure and deploy all from terraform fille by one apply
+done(terraform): list of resources created, with each step
+  provider -> terraform -> variables -> main -> network -> security -> messaging -> database -> monitoring -> containers
+  provider    
+              backend.azurerm                          
+                          location
+                          environment       
+                          project_name  
+                                        azurerm_resource_group.main
+                                               azurerm_virtual_network.main
+                                               azurerm_subnet.aca
+                                               azurerm_subnet.db
+                                                          azurerm_user_assigned_identity.aca
+                                                          azurerm_key_vault.main
+                                                          azurerm_role_assignment.kv-admin
+                                                          azurerm_role_assignment.aca-reader
+                                                          azurerm_role_assignment.aca_acr_pull
+                                                                     azurerm_eventhub_namespace.main
+                                                                     azurerm_eventhub.topics x6
+                                                                     azurerm_key_vault_secret.eventhub_conn_str
+                                                                                  random_password.pwd_generator
+                                                                                  azurerm_private_dns_zone.postgres
+                                                                                  azurerm_private_dns_zone_virtual_network_link.postgres
+                                                                                  azurerm_postgresql_flexible_server.main
+                                                                                  azurerm_postgresql_flexible_server_database.water_tracker
+                                                                                  azurerm_key_vault_secret.db_password
+                                                                                                azurerm_log_analytics_workspace.main
+                                                                                                            azurerm_container_registry.acr
+                                                                                                            azurerm_container_app_environment.main
+                                                                                                            azurerm_container_app.redis
+                                                                                                            azurerm_container_app.backend-core
+                                                                                                            azurerm_container_app.worker x4
 
 stage 21:
 done(BackendCore): small cleaning and adjustment in files and folders to have db config also in settings

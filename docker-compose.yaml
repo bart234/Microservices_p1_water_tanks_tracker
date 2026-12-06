@@ -1,8 +1,59 @@
 services:
+  telemetry_to_db:
+    build: ./ServiceTelemetryToDB
+    container_name: telemetry_to_db
+    environment:
+      KAFKA_WAIT_TIME_BETWEE_POOLS: 5
+      KAFKA_SERVER_ADDRESS: kafka:29092
+      KAFKA_INCOMING_TOPICS: telemetry_raw  
+      KAFKA_GROUP_ID: TelemetryToDB.id
+      KAFKA_TIMEOUT_MS: 1000
+      KAFMA_MAX_RECORDS: 100
+      PYTHONUNBUFFERED: 1   
+      POSTGRES_USER_FILE: /run/secrets/db_user              
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_DB_LOCALHOST_FILE: /run/secrets/db_localhost
+      POSTGRES_DB_FILE: /run/secrets/db_postgres_db  
+      POSTGRES_USER: None
+      POSTGRES_PASSWORD: None 
+      POSTGRES_DB_LOCALHOST: None
+      POSTGRES_DB: None
+    secrets:
+      - db_password
+      - db_user
+      - db_postgres_db
+      - db_localhost
+    volumes:
+      - ./ServiceTelemetryToDB:/app/ServiceTelemetryToDB
+    depends_on:
+      kafka:
+        condition: service_healthy 
+      db:
+        condition: service_healthy
+
+  telemetry_collector:
+    build: ./ServiceTelemetryCollector
+    container_name: telemetry_collector
+    environment:
+      KAFKA_SERVER_ADDRESS: kafka:29092
+      KAFKA_TOPIC_OUTGOING: telemetry_raw  
+      KAFKA_GROUP_ID: TelemetryColelctror.id
+      PYTHONUNBUFFERED: 1   
+    ports:
+      - 81:80
+    volumes:
+      - ./ServiceTelemetryCollector:/app/ServiceTelemetryCollector
+    depends_on:
+      kafka:
+        condition: service_healthy 
+
   backend_core:
     build: ./BackendCore
     container_name: backend_core
     environment:
+      TELEMETRY_COLLECTOR_URL: http://telemetry_collector:80/api/telemetrydata/
+      EXPECTED_API_KEY_FILE: /run/secrets/api_key  
+      EXPECTED_API_KEY: None
       KAFKA_WAIT_TIME_BETWEE_POOLS: 5
       KAFKA_SERVER_ADDRESS: kafka:29092
       KAFKA_INCOMING_TOPICS: front_api_return_msg,front_api_message_service  
@@ -22,10 +73,12 @@ services:
       - db_user
       - db_postgres_db
       - db_localhost
+      - api_key
     ports:
       - 80:80
     volumes:
-      - ./BackendCore:/BackendCore
+      - ./BackendCore:/app/BackendCore
+      - /var/run/docker.sock:/var/run/docker.sock   #for managing DooD
     depends_on:
       db:
         condition: service_healthy
@@ -68,7 +121,7 @@ services:
     build: ./ServiceDBtoKafka
     container_name: service_db_to_kafka
     volumes:
-      - ./ServiceDBtoKafka:/ServiceDBtoKafka
+      - ./ServiceDBtoKafka:/app/ServiceDBtoKafka
     environment:      
       PROD_MODE: True
       RECORD_LIMIT: 10
@@ -233,4 +286,6 @@ secrets:
   db_postgres_db:
     file: ./db_postgres_db.txt  
   db_localhost:
-    file: ./db_localhost.txt
+    file: ./db_localhost.txt 
+  api_key:  
+    file: ./api_key.txt
