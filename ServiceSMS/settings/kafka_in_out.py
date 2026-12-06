@@ -7,7 +7,7 @@ KAFKA_GROUP_ID =                os.getenv("KAFKA_GROUP_ID","ServiceSMS.id")
 
 #producer
 KAFKA_TOPIC_OUTGOING =          os.getenv("KAFKA_TOPIC_OUTGOING","front_api_message_service")
-
+        
 #for Azure
 KAFKA_EVENT_HUB_CONNECTION_STRING=  os.getenv("KAFKA_EVENT_HUB_CONNECTION_STRING")
 KAFKA_EVENT_HUB_NAMESPACE=          os.getenv("KAFKA_EVENT_HUB_NAMESPACE")
@@ -15,7 +15,7 @@ KAFKA_EVENT_HUB_NAMESPACE=          os.getenv("KAFKA_EVENT_HUB_NAMESPACE")
 
 if "," in raw_KAFKA_INCOMING_TOPICS:
     KAFKA_INCOMING_TOPICS = [topic.strip() for topic in raw_KAFKA_INCOMING_TOPICS.split(",")] \
-                                    if raw_KAFKA_INCOMING_TOPICS else ['notification_service','front_api_return_msg']
+                                    if raw_KAFKA_INCOMING_TOPICS else [None,None]
 else:
     KAFKA_INCOMING_TOPICS = [raw_KAFKA_INCOMING_TOPICS]
 
