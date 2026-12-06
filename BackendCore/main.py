@@ -1,19 +1,26 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Body
 from BackendCore.db_cfg import engine
 from BackendCore.models.base import Base
-from BackendCore.api.routers import tank_path
+from BackendCore.api.routers import tank_path,pumps_and_devices
 from BackendCore.settings.kafka_in_out import kafka_in_cfg, kafka_out_cfg,KAFKA_EVENT_HUB_CONNECTION_STRING
 from contextlib import asynccontextmanager
 import asyncio,json
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from aiokafka import AIOKafkaConsumer
+from sqlalchemy import text
+
 
 kafka_task = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global kafka_task
+
+    #create raw schema in db before create all launched
+    with engine.begin() as conn:
+        conn.execute(text("CREATE SCHEMA IF NOT EXISTS raw"))
+
     Base.metadata.create_all(bind=engine)
     #async function will run function consume_kafka_callbacks as backgound
     #consume_kafka_callbacks - will listen in background on desired topics
@@ -29,6 +36,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(tank_path.router)
+app.include_router(pumps_and_devices.router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # change if not in development
@@ -36,6 +45,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+#list of active connection from browsers to that server, required  for
+#where to send logs
 active_connections: list[WebSocket] = []
 
 def get_from_headers(msg,element_to_get)-> str:
@@ -48,6 +60,11 @@ def get_from_headers(msg,element_to_get)-> str:
 @app.get("/")
 def main():
     return {"msg":"bob"}
+
+@app.post("/test1/")
+async def print_msg(data: dict = Body(...)):
+    print("Odebrano na serwerze:", data)  # Wypisze dane w Twoim terminalu
+    return {"status": "ok", "odebrano": data}
 
 
 #that endpoint expected to have websocket conenction,
