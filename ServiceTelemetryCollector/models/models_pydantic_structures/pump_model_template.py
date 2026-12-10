@@ -1,7 +1,8 @@
-from pydantic import BaseModel,Field
+from pydantic import BaseModel,Field,ConfigDict
 from datetime import datetime
 
 class PumpTelemetryTemplate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     device_id: str = Field(max_length=25)
     model:str = Field(max_length=20)
     timestamp:datetime
