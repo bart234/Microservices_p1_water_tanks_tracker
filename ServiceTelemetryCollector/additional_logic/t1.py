@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 #algorythm partially created by ai
+#current return values from diiffrent pump_models
 #-batch -interval 30sec -batch_size 50 -model pump_a2 -pump_on -device_id pump-002 -generate_history 1d
 #-batch -interval 30min -batch_size 5 -model abba13 -pump_on -device_id pump-002 -generate_history 1d
 #{"device_id": "pump-002", "model": "abba12", "timestamp": "2026-11-28T21:00:32Z", "depth_cm": 51.62}, 
@@ -18,19 +19,30 @@ from datetime import datetime, timedelta, timezone
 #{"device_id": "pump-002", "model": "pump_a1", "timestamp": "2026-11-28T21:06:35Z", "depth_cm": 51.77, "pump_state": 0, "pipe_in_mm": 75, "pipe_out_mm": 50, "flow_in_lps": 1.92, "flow_out_lps": 0.0, "power_kw": 0.02, "pressure_bar": 0.07}
 #{"device_id": "pump-002", "model": "pump_a2", "timestamp": "2026-11-28T21:07:26Z", "depth_cm": 48.65, "pump_state": 0, "pipe_in_mm": 110, "pipe_out_mm": 75, "flow_in_lps": 1.73, "flow_out_lps": 0.0, "power_kw": 0.02, "pressure_bar": 0.15, "temperature_c": 10.0}
 
+#args and prepared setups:
 
+#container mode: batch
 #-batch -interval 30min -batch_size 5 -model abba13 -pump_on -device_id pump-002
-#-stream -interval 30 -model pump_m1
-#-stream -interval 5 -model pump_a1       
 #-batch -interval 5 -batch_size 3 -model abba12 -pump_on
+#container mode: stream
+#-stream -interval 30 -model pump_m1
+#-stream -interval 5 -model pump_a1 
 #-stream -interval 5 -model pump_m1
 
-#generator_mode
-#-stream -interval 10sec -model pump_m2 -device_id pump-001 -generate_history 1d 
+#generator_mode:batch
 #-batch -interval 30sec -batch_size 50 -model pump_m2 -pump_on -device_id pump-002 -generate_history 1d
 #-batch -interval 5sec -batch_size 3 -model pump_m2 -pump_on -device_id pump-002 -generate_history 1d
 #-batch -interval 10min -batch_size 10 -model pump_m2 -pump_on -device_id pump-002 -generate_history 1d
 #-batch -interval 30sec -batch_size 50 -model pump_a2 -pump_on -device_id pump-002 -generate_history 1d
+#generator_mode:stream
+#-stream -interval 10sec -model pump_m2 -device_id pump-001 -generate_history 1d 
+
+#showlogs - as arg allow to print each address and data before it is sent by httpx (quite heavy option, only debugging)
+
+
+TELEMETRY_COLLECTOR_URL = os.getenv("TELEMETRY_COLLECTOR_URL","http://telemetry_collector:80/api/telemetrydata/")
+
+SHOW_ALL_DATA_AND_LOGS = False
 
 MODELS_CONFIG = {
     "abba12": {"has_pump": False},
@@ -202,6 +214,8 @@ def send_data(address:str,data_:list)->bool:
                 key_dev_id = data_[0]['device_id']  
                 model = data_[0]['model']            
                 value =json.dumps(data_)
+                if SHOW_ALL_DATA_AND_LOGS: print(f"""{address},data  'model': {model},'device_id':'{key_dev_id}','details':'b','raw_data': f'{value}'""")
+
                 httpx.post(address, json={'model': f'{model}','device_id':f'{key_dev_id}','details':'b','raw_data': f'{value}'})
                 return True
             
@@ -210,6 +224,8 @@ def send_data(address:str,data_:list)->bool:
                 key_dev_id = data_['device_id'] 
                 model = data_['model'] 
                 value =json.dumps(data_)
+                if SHOW_ALL_DATA_AND_LOGS: print(f"""{address},data  'model': {model},'device_id':'{key_dev_id}','details':'s','raw_data': f'{value}'""")
+
                 httpx.post(address, json={'model': f'{model}','device_id':f'{key_dev_id}','details':'s','raw_data': f'{value}'})
                 return True
 
@@ -247,6 +263,8 @@ async def run_realtime(sim: DeviceSimulator, mode: str, interval_sec: int, batch
                         print(json.dumps(batch_buffer), flush=True)
                     batch_buffer.clear()
 
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Symulator czujników i pomp IoT")
     
@@ -260,15 +278,18 @@ if __name__ == "__main__":
     parser.add_argument("-pump_on", action="store_true", help="Ręczne włączenie pompy (dla modeli manualnych)")
     parser.add_argument("-device_id", type=str, default=None, help="Unikalne ID pompy/czujnika")
     parser.add_argument("-generate_history", type=str, default=None, help="Wygeneruj dane historyczne wstecz i zakończ, np. 5d, 12h")
+    parser.add_argument("-showlogs",  action="store_true", help="It will show flow of data to send")
 
     args = parser.parse_args()
-    api_address = 'http://localhost:81/api/telemetrydata/'
+    api_address = TELEMETRY_COLLECTOR_URL
 
     mode = "stream" if args.stream else "batch"
     interval = parse_duration(args.interval)
     dev_id = args.device_id or os.environ.get("HOSTNAME") or f"pump-{str(uuid.uuid4())[:6]}"
 
     simulator = DeviceSimulator(model=args.model, device_id=dev_id, manual_pump_on=args.pump_on)
+
+    if args.showlogs: SHOW_ALL_DATA_AND_LOGS = True
 
     if args.generate_history:
         history_seconds = parse_duration(args.generate_history)
