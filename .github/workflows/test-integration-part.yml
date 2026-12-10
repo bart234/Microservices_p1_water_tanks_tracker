@@ -100,3 +100,30 @@ jobs:
                 PYTHONPATH: ${{ github.workspace }}
               run: |
                  python -m pytest $SERVICE_DIR/tests/integration/
+
+    test-telemetry-collector:
+        needs: check-success
+        runs-on: ubuntu-latest
+        env:
+          SERVICE_DIR: 'ServiceTelemetryCollector'
+        steps:
+            - name: Repo checkout 
+              uses: actions/checkout@v4
+              
+            - name: py init
+              uses: actions/setup-python@v5
+              with:
+                python-version: '3.12'
+                cache: 'pip'
+                cache-dependency-path: '${{ env.SERVICE_DIR }}/requirements.txt'
+            
+            - name: py packages
+              run: |
+                python -m pip install --upgrade pip
+                python -m pip install -r $SERVICE_DIR/requirements.txt --user || true
+
+            - name: Run pytest ${{ env.SERVICE_DIR }}
+              env:
+                PYTHONPATH: ${{ github.workspace }}
+              run: |
+                 python -m pytest $SERVICE_DIR/tests/integration/
