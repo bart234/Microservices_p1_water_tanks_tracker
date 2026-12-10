@@ -61,13 +61,11 @@ jobs:
             # ACR accept only small letters, convert folder name to lower case
             IMAGE_NAME=$(echo "${{ matrix.service_tag }}" | tr '[:upper:]' '[:lower:]')
             
-            docker build -t ${{ env.ACR_SERVER }}/$IMAGE_NAME:latest \
-                        -t ${{ env.ACR_SERVER }}/$IMAGE_NAME:${{ github.sha }} \
-                        -f ${{ matrix.service_tag }}/Dockerfile ${{ matrix.service_tag }}/
+            docker build -t ${{ env.ACR_SERVER }}/$IMAGE_NAME:latest
 
         - name: Push image to ACR
           run: |
             IMAGE_NAME=$(echo "${{ matrix.service_tag }}" | tr '[:upper:]' '[:lower:]')
             
             docker push ${{ env.ACR_SERVER }}/$IMAGE_NAME:latest
-            docker push ${{ env.ACR_SERVER }}/$IMAGE_NAME:${{ github.sha }}
+
