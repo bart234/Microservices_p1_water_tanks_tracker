@@ -21,6 +21,7 @@ async def get_telemetry(request: Request):
     '''
     raw_bytes = await request.body()
     raw_text = raw_bytes.decode("utf-8", errors="replace")
+    if DETAILED_LOGS:print(f"Incoming data: raw_text: {raw_text}")    
 
     error_detection ={'422':False,'424':False,'426':False,'428':False}
     try:
@@ -33,7 +34,7 @@ async def get_telemetry(request: Request):
     try:
         #validate raw_data structure
         raw_data_json = json.loads(validate_data.raw_data)
-        if DETAILED_LOGS:print(f"Incoming data: {raw_data_json}")        
+        if DETAILED_LOGS:print(f"Incoming data:raw_data_json: {raw_data_json}")        
     except Exception as e:    
         raise HTTPException(status_code=424, detail=f"Invalid raw_data structure,  {e}")
 
@@ -60,14 +61,18 @@ async def get_telemetry(request: Request):
             raise HTTPException(status_code=428, detail=f"Invalid Pump Model Data structure: {e}")        
             
         if DETAILED_LOGS: print(f"Data sent: topic: {kafka_out_cfg['KAFKA_TOPIC_PRODUCER']}, key: {(validated_model.device_id)}, value: {validated_model.model_dump_json()}")
+        
         tasks.append(producer.send(
                 topic=  kafka_out_cfg['KAFKA_TOPIC_PRODUCER'],
                 key=    (validated_model.device_id).encode('utf-8'),
                 value=  validated_model.model_dump_json().encode('utf-8')
                 ))
        
-  
 
-    await asyncio.gather(*tasks)
+    try:
+        await asyncio.gather(*tasks)
+    except Exception as e:
+        print(f"Kafka send error: {type(e).__name__}: {e}")
+        raise HTTPException(status_code=502, detail=f"Failed to publish telemetry to Kafka: {e}")
     return {"status": "accepted"}
     
