@@ -2,12 +2,13 @@ from BackendCore.sensorTemplate.worker import parse_duration,DeviceSimulator,sen
 import asyncio
 from BackendCore.settings.httpx_setting import TELEMETRY_COLLECTOR_URL
 
-# z ={'mode': 'batch',
-#      'model': 'abba12',
-#       'device_id': 't3',
-#        'interval_seconds': '2h', 'batch_size': 3, 'pump_on': False, 'generate_history': '1d'}
-
-
+# {'mode': 'batch',
+#  'model': 'abba12',
+#  'device_id': 't3',
+#  'interval_seconds': '2h', 
+#  'batch_size': 3, 
+#  'pump_on': False, 
+#  'generate_history': '1d'}
 
 
 def run_generator(config_dict:dict):
@@ -16,7 +17,7 @@ def run_generator(config_dict:dict):
     mode = config_dict.get("mode")
     model = config_dict.get("model")
     device_id = config_dict.get("device_id")
-    interval_seconds = config_dict.get("interval_seconds")
+    interval_seconds = config_dict.get("interval")
     pump_on = config_dict.get("pump_on",False)
     batch_size = config_dict.get("batch_size")
     generate_history_ = config_dict.get("generate_history",None)
