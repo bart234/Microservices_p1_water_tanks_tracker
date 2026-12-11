@@ -25,11 +25,15 @@ async def lifespan(app: FastAPI):
         })
 
     producer = AIOKafkaProducer(**producer_kwargs)
-
-    await producer.start()
-    app.state.producer = producer
-    yield
-    await producer.stop()  
+    try:
+        await producer.start()
+        app.state.producer = producer
+        yield
+    except Exception as e:
+        print(f"ERROR: Kafka producer startup/runtime error: {type(e).__name__}: {e}")
+        raise
+    finally:
+        await producer.stop()  
 
 
 app = FastAPI(lifespan=lifespan)
