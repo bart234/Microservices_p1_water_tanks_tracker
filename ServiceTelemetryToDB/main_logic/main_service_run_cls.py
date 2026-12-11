@@ -103,9 +103,31 @@ class MainServiceRun:
             print("INFO 2222:MainServiceRun:_set_kafka_consumer_cfg: kafka config for incoming data is None ")
         else:
             try:            
+                consumer_kwargs = {
+                    "bootstrap_servers":     self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["bootstrap_servers"],
+                    "group_id":              self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["group_id"],
+                    "auto_offset_reset":     self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["auto_offset_reset"] ,                   
+                    "enable_auto_commit":    self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["enable_auto_commit"],
+                }
+
+                if self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG'].get("sasl_password"):
+                    print("Log Kafka consumer set for: Azure")       
+                    import ssl
+                    ssl_context = ssl.create_default_context()
+                    
+                    consumer_kwargs.update({
+                        "security_protocol":     self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["security_protocol"],
+                        "sasl_mechanism":        self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["sasl_mechanism"],
+                        "sasl_plain_username":   self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["sasl_username"],
+                        "sasl_plain_password":   self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["sasl_password"],                        
+                        "enable_auto_commit":    self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["enable_auto_commit"],
+                        "ssl_context":          ssl_context
+                    })
+                else:
+                    print("Log Kafka consumer set for: other systems") 
+
                 topics = self.kafka_in_cfg['KAFKA_TOPIC_CONSUMER']
-                self._consumer = AIOKafkaConsumer(*topics,**self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG'])
-                self._consumer.subscribe(self.kafka_in_cfg['KAFKA_TOPIC_CONSUMER'])  
+                self._consumer = AIOKafkaConsumer(*topics,**consumer_kwargs)
                 print(f"Log: MainServiceRun:_set_kafka_consumer_cfg: loaded correctly")
             except Exception as e:
                 raise Exception(f"ERROR 2223:MainServiceRun:_set_kafka_consumer_cfg: kafka config loading error: {e} ")
