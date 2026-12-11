@@ -17,10 +17,10 @@ async def lifespan(app: FastAPI):
         ssl_context = ssl.create_default_context()
         
         producer_kwargs.update({
-            "security_protocol":    kafka_out_cfg['KAFKA_CONSUMER_CONFIG']["security_protocol"],
-            "sasl_mechanism":       kafka_out_cfg['KAFKA_CONSUMER_CONFIG']["sasl_mechanism"],
-            "sasl_plain_username":  kafka_out_cfg['KAFKA_CONSUMER_CONFIG']["sasl_username"],
-            "sasl_plain_password":  kafka_out_cfg['KAFKA_CONSUMER_CONFIG']["sasl_password"],
+            "security_protocol":    kafka_out_cfg['KAFKA_PRODUCER_CONFIG']["security_protocol"],
+            "sasl_mechanism":       kafka_out_cfg['KAFKA_PRODUCER_CONFIG']["sasl_mechanism"],
+            "sasl_plain_username":  kafka_out_cfg['KAFKA_PRODUCER_CONFIG']["sasl_username"],
+            "sasl_plain_password":  kafka_out_cfg['KAFKA_PRODUCER_CONFIG']["sasl_password"],
             "ssl_context":          ssl_context
         })
 
