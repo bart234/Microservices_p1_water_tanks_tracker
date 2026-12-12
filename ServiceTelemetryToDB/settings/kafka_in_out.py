@@ -32,8 +32,8 @@ if KAFKA_EVENT_HUB_CONNECTION_STRING:
                             "bootstrap_servers": f"{KAFKA_EVENT_HUB_NAMESPACE}.servicebus.windows.net:9093",
                             "security_protocol": "SASL_SSL",
                             "sasl_mechanism": "PLAIN",
-                            "sasl_plain_username": "$ConnectionString",
-                            "sasl_plain_password": KAFKA_EVENT_HUB_CONNECTION_STRING,
+                            "sasl_username": "$ConnectionString",
+                            "sasl_password": KAFKA_EVENT_HUB_CONNECTION_STRING,
                             "group_id": KAFKA_GROUP_ID,
                             "auto_offset_reset": "earliest",
                             "enable_auto_commit": False
