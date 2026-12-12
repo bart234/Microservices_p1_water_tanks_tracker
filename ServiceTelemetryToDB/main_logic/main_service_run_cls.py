@@ -4,7 +4,7 @@ import time, asyncio
 from sqlalchemy import create_engine,insert
 from sqlalchemy.orm import sessionmaker,Session
 from ServiceTelemetryToDB.models.models_data_base_structures.tab_raw_telemetry_data import Raw_telemetry
-from ServiceTelemetryToDB.settings.kafka_in_out import KAFKA_TIMEOUT_MS, KAFKA_MAX_RECORDS
+from ServiceTelemetryToDB.settings.kafka_in_out import KAFKA_TIMEOUT_MS, KAFKA_MAX_RECORDS, KAFKA_EVENT_HUB_CONNECTION_STRING
 #v=1.1(async consumer + async (to_thread) db save)
 
 class MainServiceRun:    
@@ -61,8 +61,12 @@ class MainServiceRun:
                     print(f"Error during service_main_loop: during gathering and validate msg #2330: {e}")    
 
                 if rows_to_insert:
-                    await asyncio.to_thread(self.save_to_db_in_other_thread,rows_to_insert)                
-                    await self._consumer.commit()
+                    try:      
+                        await asyncio.to_thread(self.save_to_db_in_other_thread,rows_to_insert)          
+                        await self._consumer.commit()
+                    except Exception as e:
+                        print(f"Error during DB save or Kafka commit #2334: {e}")
+                        await asyncio.sleep(5)
 
         finally:
             print("W closing connection:service_main_loop #2335")
@@ -110,7 +114,7 @@ class MainServiceRun:
                     "enable_auto_commit":    self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG']["enable_auto_commit"],
                 }
 
-                if self.kafka_in_cfg['KAFKA_CONSUMER_CONFIG'].get("sasl_password"):
+                if KAFKA_EVENT_HUB_CONNECTION_STRING:
                     print("Log Kafka consumer set for: Azure")       
                     import ssl
                     ssl_context = ssl.create_default_context()
