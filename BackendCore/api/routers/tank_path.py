@@ -1,12 +1,13 @@
-from fastapi import HTTPException,APIRouter,Depends,Response
+from fastapi import HTTPException,APIRouter,Depends
 from BackendCore.models.models_pydantic_structures.water_structure import *
-from BackendCore.models.models_data_base_structures.tab_water_structure import db_TanksFeatures,db_WaterTanks
 from BackendCore.models.models_data_base_structures.tab_notification import Notification_tab
 from BackendCore.models.models_data_base_structures.tab_maintenence_data import MaintenenceData_tab
 from BackendCore.infrastructure.database import get_db
 from BackendCore.db_access_layer.db_mid_layer import RepositoryWaterTank, RepositoryWaterTankFeatures,\
-        RepositoryNotification_tab, RepositoryMaintenenceData, SQLAlchemyRepository
+        RepositoryNotification_tab, RepositoryMaintenenceData
 from BackendCore.mappers.map_water_tanks_structures import Mapper_WaterTanks,Mapper_TankFeatures
+from BackendCore.api.function_for_routers import validate_api_key, switch_specific_attr
+
 from sqlalchemy.orm import Session
 import datetime,uuid
 
@@ -14,55 +15,6 @@ router = APIRouter(prefix="/tank",tags=['tanks'])
 
 WTF_LIST_OF_ATTR_TO_SET= list(WaterTankFeatures.model_fields.keys())[1:]
 
-
-
-def switch_specific_attr(repo:SQLAlchemyRepository,tank_tag:str,attr_name: str) ->dict[str,int]:
-    ''' switch between 1/0 0/1
-    return: {'tank_tag':tank_tag,'old_value':curr_value,'next_value':next_val}'''
-    curr_value =repo.get_specific_attr(tank_tag,attr_name)
-    if curr_value is None:
-            return None
-    next_val = 0 if curr_value == 1 else 1
-    repo.update(tank_tag,attr_name,next_val)
-    #repo.session.commit()
-    return {'tank_tag':tank_tag,'old_value':curr_value,'next_value':next_val}
-
-@router.get("/addtwodefaulttank")
-def add_two_tanks_and_features(db:Session = Depends(get_db)):
-    repo = RepositoryWaterTank(db)
-    wt1=db_WaterTanks(tank_tag='t1',
-                        name='my_test_tank',
-                        capacity=10,
-                        owner='admin')
-    result =repo.add(wt1)    
-    wt2=db_WaterTanks(tank_tag='t2',
-                        name='my_test_tank',
-                        capacity=10,
-                        owner='admin')
-    result2=repo.add(wt2)
-    wtf1=db_TanksFeatures(tank_tag='t1',
-                            water_tank_power=0,
-                            valve_status=0,
-                            details_sms_service_contact='123456789',
-                            details_email_service_contact='my_tank1@gmail.com')
-    wtf2=db_TanksFeatures(tank_tag='t2',
-                            water_tank_power=0,
-                            valve_status=0,
-                            details_sms_service_contact='234567891',
-                            details_email_service_contact='my_tank2@gmail.com')
-    repo_wtf=RepositoryWaterTankFeatures(db)
-    repo_wtf.add(wtf1)
-    repo_wtf.add(wtf2)    
-    #db.flush()          #we force to generate id without connection close
-    repo_maitenence = RepositoryMaintenenceData(db)
-    maitenence_wt1=repo_maitenence.add(MaintenenceData_tab(tank_tag=wtf1.tank_tag,
-                                   correlation_id=uuid.uuid4().hex))
-    maitenence_wt2=repo_maitenence.add(MaintenenceData_tab(tank_tag=wtf2.tank_tag,
-                                   correlation_id=uuid.uuid4().hex))    
-    db.commit()
-    print(f"Log[{maitenence_wt1.correlation_id}][{wt1.tank_tag}] - WT and WTF created")
-    print(f"Log[{maitenence_wt2.correlation_id}][{wt2.tank_tag}] - WT and WTF created")
-    return Response(status_code=200)
 
 @router.get("/showallfeatures",response_model=list[WaterTankFeatures])
 def get_show_all_water_containers_features(db:Session = Depends(get_db)):
@@ -75,7 +27,7 @@ def get_show_all_water_containers(db:Session = Depends(get_db)):
     return [Mapper_WaterTanks.db_to_dta(el) for el in repo.select_all()]
 
 
-@router.post("/create",response_model=WaterTank)
+@router.post("/create",response_model=WaterTank,dependencies =[Depends(validate_api_key)])
 def post_create_tank(watertank_creation:WaterTankCreation,db:Session = Depends(get_db)):
     #TODO: check if tank_tag is not occupy
     dta_new_tank =WaterTank(tank_tag=str(uuid.uuid4())[0:12] if watertank_creation.tank_tag is None else watertank_creation.tank_tag,

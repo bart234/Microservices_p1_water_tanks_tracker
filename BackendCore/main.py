@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Body
 from BackendCore.db_cfg import engine
 from BackendCore.models.base import Base
-from BackendCore.api.routers import tank_path,pumps_and_devices
+from BackendCore.api.routers import tank_path,pumps_and_devices,data_preparation,data_telemetry
 from BackendCore.settings.kafka_in_out import kafka_in_cfg, kafka_out_cfg,KAFKA_EVENT_HUB_CONNECTION_STRING
 from contextlib import asynccontextmanager
 import asyncio,json
@@ -37,6 +37,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 app.include_router(tank_path.router)
 app.include_router(pumps_and_devices.router)
+app.include_router(data_preparation.router)
+app.include_router(data_telemetry.router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -60,11 +62,6 @@ def get_from_headers(msg,element_to_get)-> str:
 @app.get("/")
 def main():
     return {"msg":"bob"}
-
-@app.post("/test1/")
-async def print_msg(data: dict = Body(...)):
-    print("Odebrano na serwerze:", data)  # Wypisze dane w Twoim terminalu
-    return {"status": "ok", "odebrano": data}
 
 
 #that endpoint expected to have websocket conenction,
