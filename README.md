@@ -12,6 +12,7 @@ Services have complete data isolation following the **Database-per-Service** pat
 
 ---
 ## Infrastructure as Code (IaC)
+*   **Fully Configured in Docker-Compose:** Stand up from one command. Docker out of Docker (Dood) for data IoT simulation
 *   **Fully Configured in Terraform:** With remote state on Azure Blob (auth by RBAC)
 *   **Zero-Trust & Passwordless Security:** No hardcoded credentials or `.env` files.  Database and Kafka secrets are dynamically fetched from Azure Key Vault, and container images are pulled from ACR (`AcrPull`) using User-Assigned Managed Identity
 *   **Network Isolation:** Azure Database for PostgreSQL Flexible Server without access to public network, set on private DNS, and accessible strictly within the internal VNet.
@@ -19,11 +20,14 @@ Services have complete data isolation following the **Database-per-Service** pat
 ## 🛠️ Microservices Breakdown
 
 | Service Component | Purpose & Architectural Pattern | Tech Stack |
-| **`app/` (Core API)** | Entry point. Exposes REST API for tank management, configuration, and event tracking. | FastAPI, Pydantic, ASGI |
-| **`ServiceDBtoKafka`** | Database event extractor. Watches updates and pushes atomic messages to Kafka. | Python, Kafka Producer, SQL |
+| **`BackendCore` (Core API)** | REST API for tank management, configuration, and event tracking. | FastAPI, Pydantic, ASGI, Db(access), DooD, Kafka(in/out) |
+| **`ServiceDBtoKafka`** | Database event extractor. Watches updates and pushes atomic messages to Kafka. | Python, Kafka (out), SQL |
+| **`ServiceNotificationCenter`**| Intelligent router. Manages alert workflows, filters flags, and integrates with **Redis**. | Python, Redis, Db(access), Kafka(in/out) |
 | **`ServiceTurnOnWaterTank`**| Device control worker. Listens to power events, toggles valves, and reports states back. | Python, Custom Generic Template |
-| **`ServiceNotificationCenter`**| Intelligent router. Manages alert workflows, filters flags, and integrates with **Redis**. | Python, Redis, Kafka Consumer |
-| **`ServiceSMS`** | High-priority alerting worker simulating telecom network gateways. | Python, Worker Pattern |
+| **`ServiceSMS`** | High-priority alerting worker simulating telecom network gateways. | Python, Worker Pattern,  Kafka(in/out) |
+| **`ServiceTelemetryCollector`** | REST API endpoint for IoT data, validated and send futher by kafkand. | FastAPI, Pydantic, ASGI, Kafka(out)|
+| **`ServiceTelemetryToDB`** | Async data collector from kafka and saving into db as raw telemetry data. | FastAPI, Async ,Db(access), Kafka(in)|
+| **`SensorTemplate`** | IoT data generator for ACR. For docker-compose or generate data history in BackendCore. | Python, Httpx(out) |
 
 ---
 
@@ -72,8 +76,8 @@ docker-compose up --build
 
 ## 📝 Roadmap & Project History
 The complete application development history, including implemented updates and future plans, can be found in the [CHANGELOG.txt](./CHANGELOG.txt) file.
-- [ ] **Telemetry Ingestion Expansion:** Implement dedicated mocked sensor microservices linked to tanks to provide continuous, real-time data streaming over Kafka.
-- [ ] **Dynamic Container Orchestration:** Implement automated, on-demand spawning of isolated sensor containers (e.g., depth-sensors) triggered dynamically by user configurations via the API.
+- [x] **Telemetry Ingestion Expansion:** Implement dedicated mocked sensor microservices linked to tanks to provide continuous, real-time data streaming over Kafka.
+- [x] **Dynamic Container Orchestration:** Implement automated, on-demand spawning of isolated sensor containers (e.g., depth-sensors) triggered dynamically by user configurations via the API.
 - [ ] **Frontend Implementation:** Build the 1st (Login) and 2nd (Tank Management Interface) screens to provide a unified visual layout for tracking active telemetry.
 - [ ] **Testcontainers Integration:** Migrate local dependency on external Docker Compose infrastructure to a self-contained `testcontainers-python` setup within GitHub Actions pipelines.
 - [ ] **Configuration Migration:** Refactor plain-text authentication tokens into strict structural JSON stores or environment secret managers.

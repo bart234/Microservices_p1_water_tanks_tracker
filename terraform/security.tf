@@ -54,3 +54,11 @@ resource "azurerm_role_assignment" "aca_acr_pull" {
   scope                = data.azurerm_container_registry.acr.id
   role_definition_name = "AcrPull"
 }
+
+#secrets
+resource "azurerm_key_vault_secret" "api_key" {
+  name         = "expected-api-key"
+  value        = var.expected_api_key
+  key_vault_id = azurerm_key_vault.main.id
+  depends_on   = [azurerm_role_assignment.kv-admin]
+}

@@ -1,19 +1,18 @@
-target 2: 
-- have some simple front: 1th login screen , 2nd tank managment screen
-- add simple front to have  visual controll - with current status of water level
-- add user - user authenticate to system
-- user can add tank - specify it parameters and features
-- tank will be launched - another containers with sensors will be spown
-- based on input data conatiner like - depth-sensor will be launch and will update info to table and sms
-- send everything to azure
+                                                              Current conenction stage (last update:u24)
 
-target:
-#no front -only api, 
-#do cicd and tests for all services
-#services online crate water tank - get it online/offline, set on/off services sms_notification (other without impact)
-
-
-    Service: front_api --------------------------> [action saved in database: PostgreSQL] -----------------------------------
+        --------------->   IoT(symulation)
+        |                Generator (history)
+        |                          |                                     (Async Fast API)            (topic:telemetry_raw)
+        |                          |--------------httpx------------> Service: TelemetryCollector ------------------------------> Service: Telemetry to DB
+        |                          |        (stream or batch)                                                                                 |
+        |-------------->   IoT(symulation)                                                                                                    |   
+        |                Generator (user container )                                                                                          ▼
+        |                                                                                                                                PostgreSQL
+        |                                                                                                                            (raw.telemetry_data)
+        |
+        |
+        |
+  Service: front_api ----------------------------> [action saved in database: PostgreSQL] -----------------------------------
   (Async Fast API)                                                  |                                                       |
         ▲                                                           ▼                                                       |
         |                                                 Service: DB_to_kafka                                              |
@@ -37,45 +36,26 @@ Action <----------   TurnOnWaterTank                       ---------------------
         |                                                                                                  Send_SMS  ----------> Action 
         |                           (topic:front_api_message_service)                                         |                  (Mock) 
         -------------------------------------------------------------------------------------------------------                                        
-(u19)                                                                                                                                                  
+                                                                                                                                                 
                                                               
-todo: refactor names in api
-todo: think what to do with text files about db auth db_texts -> to json?
-todo: (front-api incoming event) - discrapencies in SMSService(1 field more) contract and WaterTank
 
-todo: variable in docker-compose - POSTGRES_DB_LOCALHOST should be swithced to -> POSTGRES_DB_LOCALHOST_FILE 
-todo_fix(sms_service): when tank is online, and we turn ON sms-service - there is no confirmation about that action - noinfo in api, no info on sms
 
-futher services updates are on stand by, they will be introduce after azure will be set, to have full cicd pipeline
-  todo: set tags for each  branch - not general one
-  todo: when sms_service is turining on/off there is no message to front about that action, or sms 
+
+todo_fix: when sms_service is turining on/off there is no message to front about that action, or sms 
         this should be done after change in db in ServiceDbtoKafka - because signal about change didnt reached ServiceSMS
         should ServiceSMS send email with "You activated SmsService" , also frontend should have some message with confirmaiton 
-template status on microservices:
-    ServiceTurnOnWaterTank (v1.0)     - is fully generic, unify and maintainable by dedicated class and controlled by settings
-    SmsService (v0.7)                 - is generic but logic is hardcoded and setting only partialy allow to control service
-    ServiceNotificetionCenter(v0.4)   - that was first version of generic template, is cranky, and require work
-    ServiceDBtoKafka(v0.1)            - raw service, without anything generic and customable
-    BackendCore(v0.8)                 - it is mostly api, but kafka part require some work to be more custom
-todo:(notification-center) - split db_cfg , env loading and connstring assambly move to setting, import it to db_cfg.py ->db_session.py , fix dependency
+
 todo:(workflow ACR): fix pushing - it shouls push only one contained, this which was changed- not all
 
-todo: test part:
-  BackendCore - tests - they need rework and adjust for check if kafka msg are recived
-todo: ServiceDBtoKafka - tests - they ahve to be created from scratch 
+todo: test part: check what is missing and add it
 todo: BackendCore - switch db connection from sync to async to avoid  "stopping" api during db connection 
-todo: add tests to ServiceDBtoKafka, BackendCore
-
-add service: 
-add 2:
-add models with MQTT communication, prepare docker container to symuate IOT and pure communication
-add  MQTT broker, to catch iot communication 
-add service to translate incomming date into pydantic schema from kafka conneciton
 
 
 
-
-
+stage 25 - milestone - Azure container od demand (Azure Job)
+done(BackendCore): api refactor, function moved to other file, new endpoint for raw.raw_telemetry (bare sql)
+done(sensorTemplate): separated from backend-core for acr, added to github_action to ACR script
+todo(BackendCore): add middle layer to distinct IoT simulation creation for docker/azure
 
 
 stage 24 - milestone - Docker-out-of-Docker (DooD) 

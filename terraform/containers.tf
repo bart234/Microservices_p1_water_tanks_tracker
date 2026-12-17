@@ -61,11 +61,11 @@ resource "azurerm_container_app" "backend-core" {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.aca.id]
   }
-
   registry {
     server   = data.azurerm_container_registry.acr.login_server
     identity = azurerm_user_assigned_identity.aca.id
   }
+
   secret {
     name                = "postgres-password"
     key_vault_secret_id = azurerm_key_vault_secret.db_password.versionless_id
@@ -77,12 +77,26 @@ resource "azurerm_container_app" "backend-core" {
     key_vault_secret_id = azurerm_key_vault_secret.eventhub_conn_str.versionless_id
     identity            = azurerm_user_assigned_identity.aca.id
   }
+
+  secret {
+    name                = "expected-api-key"
+    key_vault_secret_id = azurerm_key_vault_secret.api_key.versionless_id
+    identity            = azurerm_user_assigned_identity.aca.id
+  }
   template {
     container {
       cpu    = 0.25
       image  = "${data.azurerm_container_registry.acr.login_server}/backendcore:latest"
       memory = "0.5Gi"
       name   = "backend-core"
+      env {
+        name        = "EXPECTED_API_KEY"
+        secret_name = "expected-api-key"
+      }
+      env {
+        name  = "TELEMETRY_COLLECTOR_URL"
+        value = "http://${azurerm_container_app.telemetry_collector.ingress[0].fqdn}/api/telemetrydata/"
+      }
       env {
         name  = "POSTGRES_USER"
         value = azurerm_postgresql_flexible_server.main.administrator_login
@@ -130,6 +144,73 @@ resource "azurerm_container_app" "backend-core" {
   }
 }
 
+resource "azurerm_container_app" "telemetry_collector" {
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  max_inactive_revisions       = 3
+  name                         = "telemetry-collector"
+  resource_group_name          = azurerm_resource_group.main.name
+  revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
+  ingress {
+    allow_insecure_connections = true
+    external_enabled = false
+    target_port      = 80
+    transport        = "http"
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
+    }
+  }
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.aca.id]
+  }
+  registry {
+    server   = data.azurerm_container_registry.acr.login_server
+    identity = azurerm_user_assigned_identity.aca.id
+  }
+  secret {
+    name                = "kafka-conn-str"
+    key_vault_secret_id = azurerm_key_vault_secret.eventhub_conn_str.versionless_id
+    identity            = azurerm_user_assigned_identity.aca.id
+  }
+  template {
+    min_replicas = 1
+    max_replicas = 1
+    container {
+      cpu    = 0.25
+      image  = "${data.azurerm_container_registry.acr.login_server}/servicetelemetrycollector:latest"
+      memory = "0.5Gi"
+      name   = "telemetry-collector"
+      env {
+        name        = "KAFKA_EVENT_HUB_CONNECTION_STRING"
+        secret_name = "kafka-conn-str"
+      }
+      env {
+        name  = "KAFKA_EVENT_HUB_NAMESPACE"
+        value = azurerm_eventhub_namespace.main.name
+      }
+      env {
+        name  = "DETAILED_LOGS"
+        value = "True"
+      }
+      env {
+        name  = "KAFKA_TOPIC_OUTGOING"
+        value = "telemetry_raw"
+      }
+      env {
+        name  = "KAFKA_GROUP_ID"
+        value = "TelemetryColelctror.id"
+      }
+      env {
+        name  = "PYTHONUNBUFFERED"
+        value = "1"
+      }
+    }
+  }
+}
+
+
 locals {
   workers = {
     "service-db-to-kafka" = {
@@ -147,6 +228,23 @@ locals {
         POSTGRES_DB           = azurerm_postgresql_flexible_server_database.water_tracker.name
       }
     }
+    "service-telemetry-to-db" = {
+      image    = "servicetelemetrytodb:latest"
+      needs_db = true
+      env = {
+        KAFKA_INCOMING_TOPICS = "telemetry_raw"
+        KAFKA_GROUP_ID        = "TelemetryToDB.id"
+        KAFKA_TOPIC_OUTGOING  = "topic.message"
+        KAFKA_TIMEOUT_MS      = 1000
+        KAFKA_MAX_RECORDS     = 100
+
+        POSTGRES_USER = azurerm_postgresql_flexible_server.main.administrator_login
+        #POSTGRES_PASSWORD = passed by secret by dynamic block
+        POSTGRES_DB_LOCALHOST = azurerm_postgresql_flexible_server.main.fqdn
+        POSTGRES_DB           = azurerm_postgresql_flexible_server_database.water_tracker.name
+      }
+    }
+
     "service-notification-center" = {
       image    = "servicenotificationcenter:latest"
       needs_db = true
