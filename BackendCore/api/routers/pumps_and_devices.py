@@ -1,5 +1,4 @@
-from fastapi import FastAPI,HTTPException,APIRouter,Depends, BackgroundTasks,Response,Security,status
-from fastapi.security import APIKeyHeader
+from fastapi import HTTPException,APIRouter,Depends, BackgroundTasks,Response
 from fastapi.responses import JSONResponse
 from BackendCore.models.models_pydantic_structures.water_structure import *
 from BackendCore.models.models_data_base_structures.tab_pump_models import Pump_models
@@ -8,64 +7,16 @@ from BackendCore.models.models_data_base_structures.tab_container_list import Co
 from BackendCore.infrastructure.database import get_db
 from BackendCore.db_access_layer.db_mid_layer import RepositoryWaterTank,RepositoryPumpModels,RepositoryPumpInWaterTanks,RepositoryContainersList
 from BackendCore.models.models_pydantic_structures.telemetry_request import TelemetryRequest
-from BackendCore.main_logic.pump_history_generator import run_generator         
-from BackendCore.settings.get_api_key import EXPECTED_API_KEY
+from BackendCore.main_logic.pump_history_generator import run_generator   
 from BackendCore.settings.httpx_setting import TELEMETRY_COLLECTOR_URL
 from BackendCore.main_logic.parse_telemetry_logic import parse_TelemetryRaw_to_cmd_args
+from BackendCore.api.function_for_routers import validate_api_key,get_docker_client,get_parent_network,IMAGE_NAME_FOR_PUMP
 from sqlalchemy.orm import Session
-import datetime,uuid,hmac
-import docker,socket
+import datetime,uuid
+
 
 router = APIRouter(prefix="/devices",tags=['devices'])
 
-#DooD
-#it is important to keep docker.from_env() lazy-on-demand, otherwise it crash parent at start 
-#it conencts to docker daemon using mounted /var/run/docker.sock
-#that mount socket have to be added under volume in docker-compose
-IMAGE_NAME_FOR_PUMP = 'pump-image:latest'
-PATH_TO_PUMP_IMAGE_DATA = "/app/BackendCore/sensorTemplate"
-
-
-def create_image_for_pump(client):
-    '''enriching client opj with image: if img exist, building will be skipped'''
-    try:
-        client.images.get(IMAGE_NAME_FOR_PUMP)
-    except docker.errors.ImageNotFound:
-        client.images.build(    
-                            path=PATH_TO_PUMP_IMAGE_DATA,
-                            tag=IMAGE_NAME_FOR_PUMP,
-                            rm=True)
-
-def get_parent_network(client):
-    parent_id = socket.gethostname()
-    parent_container =client.containers.get(parent_id)
-    networks = list(parent_container.attrs['NetworkSettings']["Networks"].keys())
-    return networks[0] if networks else "bridge"
-
-
-def get_docker_client():
-    try:
-        client = docker.from_env()
-        create_image_for_pump(client)
-        return client
-    except docker.errors.DockerException as e:
-        raise HTTPException(status_code=500, detail=f"Docker socket unavailable: {str(e)}")
-
-#Auth
-API_KEY_NAME = "X-API-Key"
-#auto_error  - if there will be no key - request will be rejected before it went to function
-api_key_header = APIKeyHeader(name = API_KEY_NAME, auto_error=True)
-#api_key :str = Security(api_key_header) - get value from header and pass it into variable
-# hmac.compare_digest(api_key, EXPECTED_API_KEY): - it compare 2 texts in fix time,  
-# designed to avoid catching  reject difference time if we will compare it by == - avoiding timming attack
-async def validate_api_key(api_key :str = Security(api_key_header))-> str:  
-    if not hmac.compare_digest(api_key, EXPECTED_API_KEY):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Wrong API Key",
-            headers={"WWW-Authenticate": "APIKey"},
-        )
-    return api_key
 
 @router.post("/turn_on_pump",dependencies =[Depends(validate_api_key)])
 async def run_pump_in_tank(telemetry_request: TelemetryRequest,db:Session = Depends(get_db)): 
@@ -164,7 +115,7 @@ async def turn_off_pump_in_tank(pump_id:str,db:Session = Depends(get_db)):
     return JSONResponse(status_code=200, content=db_status)
 
 
-@router.post("/create_data",dependencies =[Depends(validate_api_key)])
+@router.post("/create_historic_data",dependencies =[Depends(validate_api_key)])
 async def create_historical_data(telemetry_request: TelemetryRequest,background_task:BackgroundTasks):  
     #we do not check if anything is really created or not
     try:
@@ -175,65 +126,7 @@ async def create_historical_data(telemetry_request: TelemetryRequest,background_
         return Response(status_code=200)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Telemetry_request: failed: {e}")
-    
-@router.get("/addpumpstypes")
-def add_pumps_types(db:Session = Depends(get_db)):
-    repo = RepositoryPumpModels(db)
-    pumps_to_create = [['abba12','ab12','BBInc.','22.2'],
-                       ['abba13','ab13','BBInc.','50.2'],
-                       ['abba14','ab14','BBInc.','60.2'],
-                       ['pump_m1','m12','BBInc.','75.10'],
-                       ['pump_m2','mb12','BBInc.','90.0'],
-                       ['pump_a1','a2','ABInc.','95.0'],
-                       ['pump_a2','a2','ABInc.','100.19'],
-                       ]
-    
-    for el in pumps_to_create:
-        repo.add(Pump_models(model_full_name=el[0],
-                        model_short=el[1],
-                        producer=el[2],
-                        price=el[3]))
-    db.commit()
-    return Response(status_code=200)
-
-@router.get("/addtwodefaulttank")
-def add_pumps_to_test_tanks_with_specification(db:Session = Depends(get_db)):
-    repo_wt = RepositoryWaterTank(db)
-    repo_p = RepositoryPumpModels(db)
-    #get tank    
-    t1_wt = repo_wt.get_by_specific_attr('t1','tank_tag')
-    t1_pump = repo_p.get_by_specific_attr('ab14','model_short')
-    device_id = uuid.uuid4().hex
-    repo_p_in_wt = RepositoryPumpInWaterTanks(db)
-    p_in_wt = Pumps_in_water_tanks(device_id=device_id,
-                                   drop_date=datetime.datetime.now(),
-                                   last_service_date = None,
-                                   model_id = t1_pump.id,
-                                   water_tank_id = t1_wt.id )
-    repo_p_in_wt.add(p_in_wt)
-    device_id2 = uuid.uuid4().hex
-    t1_pump2 = repo_p.get_by_specific_attr('a2','model_short')
-    p_in_wt2 = Pumps_in_water_tanks(device_id=device_id2,
-                                   drop_date=datetime.datetime.now(),
-                                   last_service_date = None,
-                                   model_id = t1_pump2.id,
-                                   water_tank_id = t1_wt.id )
-    repo_p_in_wt.add(p_in_wt2)
-    
-
-     #get tank    
-    t1_wt = repo_wt.get_by_specific_attr('t2','tank_tag')
-    device_id3 = uuid.uuid4().hex
-    repo_p_in_wt = RepositoryPumpInWaterTanks(db)
-    p_in_wt3 = Pumps_in_water_tanks(device_id=device_id3,
-                                   drop_date=datetime.datetime.now(),
-                                   last_service_date = None,
-                                   model_id = t1_pump.id,
-                                   water_tank_id = t1_wt.id )
-    repo_p_in_wt.add(p_in_wt3)
-    db.commit()
-    return Response(status_code=200)
-
+  
 @router.get("/showpumpsforwatertank/{tank_tag}")
 def get_show_all_water_containers(tank_tag:str,db:Session = Depends(get_db)):
     repo_wt = RepositoryWaterTank(db)    
