@@ -36,6 +36,7 @@ jobs:
             ServiceDBtoKafka:               'ServiceDBtoKafka/**'
             ServiceTelemetryCollector:      'ServiceTelemetryCollector/**'
             ServiceTelemetryToDB:           'ServiceTelemetryToDB/**'
+            SensorTemplate:                 'SensorTemplate/**'
 
   build-and-push:
     needs: [changes-detection]

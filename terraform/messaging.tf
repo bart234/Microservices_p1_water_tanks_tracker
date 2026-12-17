@@ -16,7 +16,8 @@ resource "azurerm_eventhub" "topics" {
     "front_api_return_msg",
     "notification_service",
     "sms_service.message",
-  "water_tank_power"])
+    "water_tank_power",
+  "telemetry_raw"])
   name              = each.value
   namespace_id      = azurerm_eventhub_namespace.main.id
   partition_count   = 1
