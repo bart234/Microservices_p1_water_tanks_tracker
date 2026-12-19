@@ -1,27 +1,29 @@
 from fastapi import FastAPI, Body
-from BackendCore.db_cfg import engine
+from BackendCore.infrastructure.db_cfg import engine
 from BackendCore.models.base import Base
 from BackendCore.api.routers import tank_path,pumps_and_devices,data_preparation,data_telemetry
-from BackendCore.settings.kafka_in_out import kafka_in_cfg, kafka_out_cfg,KAFKA_EVENT_HUB_CONNECTION_STRING
+from BackendCore.settings.kafka_in_out import kafka_in_cfg,KAFKA_EVENT_HUB_CONNECTION_STRING
 from contextlib import asynccontextmanager
 import asyncio,json
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from aiokafka import AIOKafkaConsumer
 from sqlalchemy import text
-
-
+from sqlalchemy.ext.asyncio import AsyncSession,async_sessionmaker
+from BackendCore.infrastructure.db_cfg import engine
+from BackendCore.infrastructure.database import get_db
 kafka_task = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global kafka_task
 
-    #create raw schema in db before create all launched
-    with engine.begin() as conn:
-        conn.execute(text("CREATE SCHEMA IF NOT EXISTS raw"))
+    #create raw schema in db before create all launched 
+    async with engine.begin() as conn:
+        await conn.execute(text("CREATE SCHEMA IF NOT EXISTS raw"))
+        await conn.run_sync(Base.metadata.create_all)
 
-    Base.metadata.create_all(bind=engine)
+   
     #async function will run function consume_kafka_callbacks as backgound
     #consume_kafka_callbacks - will listen in background on desired topics
     kafka_task =asyncio.create_task(consume_kafka_callbacks())
@@ -35,6 +37,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
 app.include_router(tank_path.router)
 app.include_router(pumps_and_devices.router)
 app.include_router(data_preparation.router)
@@ -69,6 +72,9 @@ def main():
 #where kafka's mssage will be distributed 
 @app.websocket("/ws/logs")
 async def websocket_endpoint(websocket: WebSocket):
+    '''Long frgotten, will be use soon. 
+       First glance to endpoint which should print logs.
+    '''
     await websocket.accept()
     active_connections.append(websocket)
     try:
@@ -78,6 +84,10 @@ async def websocket_endpoint(websocket: WebSocket):
         active_connections.remove(websocket)
 
 async def consume_kafka_callbacks():
+    '''Long frgotten, will be use soon.
+    Kafka consumer (topic:front_api_return_msg) 
+    Designed for websocket endpoint which should print logs on browser screen.
+    '''
     consumer = None
     try:      
         topics_list =  kafka_in_cfg['KAFKA_TOPIC_CONSUMER'] if isinstance(kafka_in_cfg['KAFKA_TOPIC_CONSUMER'], list) else [kafka_in_cfg['KAFKA_TOPIC_CONSUMER']]
