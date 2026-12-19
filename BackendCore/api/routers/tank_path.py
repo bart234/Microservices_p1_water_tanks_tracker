@@ -1,4 +1,5 @@
-from fastapi import HTTPException,APIRouter,Depends
+from fastapi import HTTPException,APIRouter,Depends,status
+from fastapi.responses import JSONResponse
 from BackendCore.models.models_pydantic_structures.water_structure import *
 from BackendCore.models.models_data_base_structures.tab_notification import Notification_tab
 from BackendCore.models.models_data_base_structures.tab_maintenence_data import MaintenenceData_tab
@@ -13,22 +14,27 @@ import datetime,uuid
 
 router = APIRouter(prefix="/tank",tags=['tanks'])
 
-WTF_LIST_OF_ATTR_TO_SET= list(WaterTankFeatures.model_fields.keys())[1:]
+WTF_LIST_OF_ATTR_TO_SET= list(WaterTankFeatures.model_fields.keys())[1  :]
 
 
 @router.get("/showallfeatures",response_model=list[WaterTankFeatures])
-def get_show_all_water_containers_features(db:Session = Depends(get_db)):
-    repo=RepositoryWaterTankFeatures(db)
-    return [Mapper_TankFeatures.db_to_dta(el) for el in repo.select_all()]
+async def get_show_all_water_containers_features(db:Session = Depends(get_db)):
+    try:
+        repo=RepositoryWaterTankFeatures(db)
+        return [Mapper_TankFeatures.db_to_dta(el) for el in await repo.select_all()]
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Request: failed: {e}")
 
-@router.get("/showalltanks",response_model=list[WaterTank])
-def get_show_all_water_containers(db:Session = Depends(get_db)):
-    repo = RepositoryWaterTank(db)    
-    return [Mapper_WaterTanks.db_to_dta(el) for el in repo.select_all()]
-
+@router.get("/showalltanks",response_model=list[WaterTankFeatures])
+async def get_show_all_water_containers(db:Session = Depends(get_db)):
+    try:
+        repo = RepositoryWaterTank(db)    
+        return [Mapper_WaterTanks.db_to_dta(el) for el in await repo.select_all()]
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Request: failed: {e}")
 
 @router.post("/create",response_model=WaterTank,dependencies =[Depends(validate_api_key)])
-def post_create_tank(watertank_creation:WaterTankCreation,db:Session = Depends(get_db)):
+async def post_create_tank(watertank_creation:WaterTankCreation,db:Session = Depends(get_db)):
     #TODO: check if tank_tag is not occupy
     dta_new_tank =WaterTank(tank_tag=str(uuid.uuid4())[0:12] if watertank_creation.tank_tag is None else watertank_creation.tank_tag,
                  name=watertank_creation.name,
@@ -38,7 +44,7 @@ def post_create_tank(watertank_creation:WaterTankCreation,db:Session = Depends(g
     try:  
         tank_db_to_add = Mapper_WaterTanks.dta_to_db(dta_new_tank)
         repo_db_wt=RepositoryWaterTank(db)
-        to_return =repo_db_wt.add(tank_db_to_add)
+        to_return = repo_db_wt.add(tank_db_to_add)
 
         dta_tank_features=WaterTankFeatures(tank_tag=dta_new_tank.tank_tag)
         tank_f_db_to_add =Mapper_TankFeatures.dta_to_db(dta_tank_features)    
@@ -48,9 +54,8 @@ def post_create_tank(watertank_creation:WaterTankCreation,db:Session = Depends(g
         repo_maintenence = RepositoryMaintenenceData(db)
         maintenence_wt =MaintenenceData_tab(tank_tag=to_return.tank_tag,
                                             correlation_id=uuid.uuid4().hex)
-        repo_maintenence.add(maintenence_wt)
-                    
-        db.commit()   
+        repo_maintenence.add(maintenence_wt)                    
+        await db.commit()   
         
         #TODO: send info to kafka->('front_api_return_msg')-> kafka_api_front_printer 
         print(f"Log[{maintenence_wt.correlation_id}][{tank_db_to_add.tank_tag}] -WT and WTF created")
@@ -61,45 +66,45 @@ def post_create_tank(watertank_creation:WaterTankCreation,db:Session = Depends(g
         #TODO: log some error to logs not to user
         raise HTTPException(status_code=400, detail=f"Tank {dta_new_tank.name}: error during save")
 
-# @router.get("/{tank_tag}/check_status",response_model=WaterTankStatusReturn)
-# def get_tank_status(tank_tag:str,db:Session = Depends(get_db)):
-#     db_wt=RepositoryWaterTank(db)
-#     value_to_return =db_wt.get_specific_attr(tank_tag,'status')
-#     if value_to_return is None:
-#         raise HTTPException(status_code=400, detail=f"Tank: {tank_tag} do not exist")
-#     return WaterTankStatusReturn(tank_tag=tank_tag, status=value_to_return)
+# # @router.get("/{tank_tag}/check_status",response_model=WaterTankStatusReturn)
+# # def get_tank_status(tank_tag:str,db:Session = Depends(get_db)):
+# #     db_wt=RepositoryWaterTank(db)
+# #     value_to_return =db_wt.get_specific_attr(tank_tag,'status')
+# #     if value_to_return is None:
+# #         raise HTTPException(status_code=400, detail=f"Tank: {tank_tag} do not exist")
+# #     return WaterTankStatusReturn(tank_tag=tank_tag, status=value_to_return)
 
 @router.get("/{tank_tag}/getallfeatures",response_model=WaterTankFeatures)
-def get_tank_all_details(tank_tag:str,db:Session = Depends(get_db)):
+async def get_tank_all_details(tank_tag:str,db:Session = Depends(get_db)):
     db_wtf=RepositoryWaterTankFeatures(db)
-    wtf_db = db_wtf.get(tank_tag)
+    wtf_db = await db_wtf.get(tank_tag)
     if wtf_db is None:
         raise HTTPException(status_code=400, detail=f"Tank: {tank_tag} do not exist")
     value_to_return = Mapper_TankFeatures.db_to_dta(wtf_db)
     return value_to_return        
     
 @router.post("/{tank_tag}/switchoffswitchon",response_model=WaterTankStatusReturn)
-def post_tank_turnOff_turnOn(tank_tag:str,db:Session = Depends(get_db)):
+async def post_tank_turnOff_turnOn(tank_tag:str,db:Session = Depends(get_db)):
     try:
         db_wt=RepositoryWaterTankFeatures(db)
-        return_dict =switch_specific_attr(db_wt,tank_tag,'water_tank_power')
+        return_dict =await switch_specific_attr(db_wt,tank_tag,'water_tank_power')
         notif = Notification_tab(tank_tag=tank_tag,kafka_msg_group='water_tank_power',field_changed="turnOnOff",
                                 new_value=return_dict['next_value'],process_flag=-1,
                                 time_recive=datetime.datetime.now(datetime.timezone.utc),time_done=None)
         db_notifaction = RepositoryNotification_tab(db)
         db_notifaction.add(notif)
-        db.commit()
+        await db.commit()
     except:
-        db.rollback()
+        await db.rollback()
         if return_dict is None:
                     raise HTTPException(status_code=400, detail=f"Tank: {tank_tag} do not exist")
     return WaterTankStatusReturn(tank_tag=return_dict['tank_tag'], status=return_dict['next_value'])
 
 @router.post("/{tank_tag}/switch/{feature_name}",response_model=WaterTankOneFeatureStatus)
-def post_feature_turnOff_turnOn(tank_tag:str,feature_name:str,db:Session = Depends(get_db)): 
+async def post_feature_turnOff_turnOn(tank_tag:str,feature_name:str,db:Session = Depends(get_db)): 
     if feature_name in WTF_LIST_OF_ATTR_TO_SET: 
         db_wtf = RepositoryWaterTankFeatures(db)
-        return_dict = switch_specific_attr(db_wtf,tank_tag,feature_name)  
+        return_dict = await switch_specific_attr(db_wtf,tank_tag,feature_name)  
 
         #prepare notification action
         notif = Notification_tab(tank_tag=tank_tag,kafka_msg_group=feature_name,field_changed="turnOnOff",
@@ -109,18 +114,18 @@ def post_feature_turnOff_turnOn(tank_tag:str,feature_name:str,db:Session = Depen
         db_notifaction = RepositoryNotification_tab(db)
         db_notifaction.add(notif)
 
-        db.commit()        
+        await db.commit()        
         if return_dict is None:
-                        raise HTTPException(status_code=400, detail=f"Tank: {tank_tag} do not exist")      
+                raise HTTPException(status_code=400, detail=f"Tank: {tank_tag} do not exist")      
         return WaterTankOneFeatureStatus(feature_name=feature_name,feature_status=bool(return_dict['next_value']))       
     else:
         raise HTTPException(status_code=400, detail=f"Feature: {feature_name} do not exist")
 
 @router.get("/{tank_tag}/check/{feature_name}",response_model=WaterTankOneFeatureStatus)
-def get_feature_value_check(tank_tag:str,feature_name:str,db:Session = Depends(get_db)):  
+async def get_feature_value_check(tank_tag:str,feature_name:str,db:Session = Depends(get_db)):  
     if feature_name in WTF_LIST_OF_ATTR_TO_SET:
         db_wtf = RepositoryWaterTankFeatures(db)
-        result = db_wtf.get_specific_attr(tank_tag,feature_name)
+        result = await db_wtf.get_specific_attr(tank_tag,feature_name)
         if result is None:
             raise HTTPException(status_code=400, detail=f"Tank: {tank_tag} do not exist")
         return WaterTankOneFeatureStatus(feature_name=feature_name,feature_status=bool(result))  

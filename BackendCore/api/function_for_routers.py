@@ -59,10 +59,10 @@ def get_docker_client():
 
 
 
-def switch_specific_attr(repo:SQLAlchemyRepository,tank_tag:str,attr_name: str) ->dict[str,int]:
+async def switch_specific_attr(repo:SQLAlchemyRepository,tank_tag:str,attr_name: str) ->dict[str,int]:
     ''' switch between 1/0 0/1
     return: {'tank_tag':tank_tag,'old_value':curr_value,'next_value':next_val}'''
-    curr_value =repo.get_specific_attr(tank_tag,attr_name)
+    curr_value =await repo.get_specific_attr(tank_tag,attr_name)
     if curr_value is None:
             return None
     next_val = 0 if curr_value == 1 else 1

@@ -1,10 +1,14 @@
 
 from sqlalchemy.orm import sessionmaker,Session
-from BackendCore.db_cfg import engine
+from BackendCore.infrastructure.db_cfg import engine
+from sqlalchemy.ext.asyncio import AsyncSession,async_sessionmaker
 
+async def get_db():
+    async_session=async_sessionmaker(engine,
+                                class_=AsyncSession,
+                                expire_on_commit=False,)  
+        
+    async with async_session() as session:
+        yield session
+    #session.close()
 
-def get_db():
-    Session=sessionmaker(bind=engine)    
-    session=Session()
-    yield session
-    session.close()
