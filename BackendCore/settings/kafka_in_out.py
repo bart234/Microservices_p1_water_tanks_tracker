@@ -15,7 +15,7 @@ KAFKA_EVENT_HUB_NAMESPACE=          os.getenv("KAFKA_EVENT_HUB_NAMESPACE")
 
 
 
-if "," in raw_KAFKA_INCOMING_TOPICS:
+if raw_KAFKA_INCOMING_TOPICS and "," in raw_KAFKA_INCOMING_TOPICS:
     KAFKA_INCOMING_TOPICS = [topic.strip() for topic in raw_KAFKA_INCOMING_TOPICS.split(",")] \
                                     if raw_KAFKA_INCOMING_TOPICS else ['notification_service','front_api_return_msg']
 else:

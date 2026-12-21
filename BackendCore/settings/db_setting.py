@@ -18,7 +18,7 @@ def get_secrets_from_file(file_path, secret_from_sysenv):
 #paths to this files to secret locaiton are in system_env
 #there are also second option, docker-compose contain other set of these variables 
 #these 2nd set will be used if file/secret will be not found
-DATABASE_URL="postgresql://{user}:{pwd}@{db_host}:5432/{db_name}".format(user=get_secrets_from_file(os.getenv("POSTGRES_USER_FILE"), "POSTGRES_USER"),
+DATABASE_URL="postgresql+asyncpg://{user}:{pwd}@{db_host}:5432/{db_name}".format(user=get_secrets_from_file(os.getenv("POSTGRES_USER_FILE"), "POSTGRES_USER"),
                                                                           pwd=get_secrets_from_file(os.getenv("POSTGRES_PASSWORD_FILE"), "POSTGRES_PASSWORD"),
                                                                           db_host=get_secrets_from_file(os.getenv("POSTGRES_DB_LOCALHOST_FILE"), "POSTGRES_DB_LOCALHOST"),
                                                                           db_name=get_secrets_from_file(os.getenv("POSTGRES_DB_FILE"), "POSTGRES_DB"))
