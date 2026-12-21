@@ -1,5 +1,4 @@
 from fastapi import FastAPI, Body
-from BackendCore.infrastructure.db_cfg import engine
 from BackendCore.models.base import Base
 from BackendCore.api.routers import tank_path,pumps_and_devices,data_preparation,data_telemetry
 from BackendCore.settings.kafka_in_out import kafka_in_cfg,KAFKA_EVENT_HUB_CONNECTION_STRING
@@ -10,46 +9,71 @@ from fastapi.middleware.cors import CORSMiddleware
 from aiokafka import AIOKafkaConsumer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession,async_sessionmaker
-from BackendCore.infrastructure.db_cfg import engine
-from BackendCore.infrastructure.database import get_db
-kafka_task = None
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    global kafka_task
 
-    #create raw schema in db before create all launched 
-    async with engine.begin() as conn:
-        await conn.execute(text("CREATE SCHEMA IF NOT EXISTS raw"))
-        await conn.run_sync(Base.metadata.create_all)
+from BackendCore.settings.db_setting import DATABASE_URL
+from sqlalchemy.ext.asyncio import create_async_engine
+def prepare_app(db_conn_string,
+                enable_kafka:bool =True,
+                test_engine:bool=False):
+    ''' it return yield so have tobe use in context manager
+    '''
+    
 
-   
-    #async function will run function consume_kafka_callbacks as backgound
-    #consume_kafka_callbacks - will listen in background on desired topics
-    kafka_task =asyncio.create_task(consume_kafka_callbacks())
-    yield
-    if kafka_task:
-        kafka_task.cancel()
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        kafka_task = None
+        #DB part:
+        app.state.engine = create_async_engine(db_conn_string, echo=True)
+
+        #prepared because sqllight do not ahve 'schemats' and will crash because of lack of 'raw' schema        
+        if test_engine:
+            app.state.engine.sync_engine.update_execution_options(schema_translate_map={"raw": None})
+
+
+        app.state.session_factory = async_sessionmaker(app.state.engine,
+                                                        class_=AsyncSession,
+                                                        expire_on_commit=False,)
+
+        #create raw schema in db before create all launched 
+        async with app.state.engine.begin() as conn:
+            #required for sqlight - which do not maitain psql schemas
+            if not test_engine:
+                await conn.execute(text("CREATE SCHEMA IF NOT EXISTS raw"))
+            await conn.run_sync(Base.metadata.create_all)
+
+        #Kafka part:
+        #async function will run function consume_kafka_callbacks as backgound
+        #consume_kafka_callbacks - will listen in background on desired topics
+        if enable_kafka:
+            kafka_task =asyncio.create_task(consume_kafka_callbacks())
         try:
-            await kafka_task
-        except asyncio.CancelledError:
-            print("Kafka client is going to close")
+            yield
+        finally:
+            if kafka_task is not None:
+                kafka_task.cancel()
+                try:
+                    await kafka_task
+                except asyncio.CancelledError:
+                    print("Kafka client is going to close")
+            await app.state.engine.dispose()
 
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(tank_path.router)
+    app.include_router(pumps_and_devices.router)
+    app.include_router(data_preparation.router)
+    app.include_router(data_telemetry.router)
 
-app = FastAPI(lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],  # change if not in development
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],)
 
-app.include_router(tank_path.router)
-app.include_router(pumps_and_devices.router)
-app.include_router(data_preparation.router)
-app.include_router(data_telemetry.router)
+    return app
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # change if not in development
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+app = prepare_app(DATABASE_URL)
 
 #list of active connection from browsers to that server, required  for
 #where to send logs

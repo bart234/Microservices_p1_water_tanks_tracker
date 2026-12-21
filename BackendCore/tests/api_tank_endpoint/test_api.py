@@ -15,23 +15,25 @@
 # from BackendCore.infrastructure.database import get_db
 # from BackendCore.models.models_data_base_structures.tab_water_structure import db_TanksFeatures,db_WaterTanks
 # from BackendCore.models.models_pydantic_structures.water_structure import WaterTankFeatures
+from httpx import AsyncClient, ASGITransport
+import pytest_asyncio,pytest
 
-# def test_create_water_tank(session_client_with_db):
-#     response = session_client_with_db.post("/tank/create/",
-#                            headers={},
-#                            json={
-#                                 "tank_tag":"tank_tag_003",
-#                                 "name": "tank_003",
-#                                 "capacity": 230,
-#                                   "owner": "owner"
-#                                 }
-#                             )
-#     assert response.status_code == 200
-#     assert response.json()["tank_tag"] ==   'tank_tag_003'
-#     assert response.json()["name"] ==   'tank_003'
-#     assert response.json()["capacity"] ==   230
-#     assert response.json()["owner"] ==   'owner'
-#     assert response.json()["status"] ==  0
+@pytest.mark.asyncio
+async def test_create_water_tank(asgi_client):
+    response = await asgi_client.post("/tank/create",
+                           headers={"X-API-Key": "test-api-key"},
+                           json={
+                                "tank_tag":"tank_tag_003",
+                                "name": "tank_003",
+                                "capacity": 230,
+                                  "owner": "owner"
+                                }
+                            )
+    assert response.status_code == 200
+    assert response.json()["tank_tag"] ==   'tank_tag_003'
+    assert response.json()["name"] ==   'tank_003'
+    assert response.json()["capacity"] ==   230
+    assert response.json()["owner"] ==   'owner'
 
 # def test_create_water_tank_3(session_client_with_db):
 #     response = session_client_with_db.post("/tank/create/",

@@ -1,14 +1,9 @@
+from fastapi import Request
 
-from sqlalchemy.orm import sessionmaker,Session
-from BackendCore.infrastructure.db_cfg import engine
-from sqlalchemy.ext.asyncio import AsyncSession,async_sessionmaker
+#session is created inlifespan and added to properties of app itself
+async def get_db(request: Request):
+    session_factory = request.app.state.session_factory
 
-async def get_db():
-    async_session=async_sessionmaker(engine,
-                                class_=AsyncSession,
-                                expire_on_commit=False,)  
-        
-    async with async_session() as session:
+    async with session_factory() as session:
         yield session
-    #session.close()
 

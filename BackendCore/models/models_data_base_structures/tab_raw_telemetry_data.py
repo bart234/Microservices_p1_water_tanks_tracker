@@ -2,6 +2,7 @@ from sqlalchemy import Column,Integer,String,DateTime,Index,func
 from BackendCore.models.base import Base
 import datetime
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import JSON
 
 class Raw_telemetry(Base):
     __tablename__='raw_telemetry'
@@ -14,4 +15,4 @@ class Raw_telemetry(Base):
     pump_model = Column(String)  
     event_timestamp=Column(DateTime(timezone=True), nullable=True)
     insert_time = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    payload = Column(JSONB, nullable=False)
+    payload = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=False)
