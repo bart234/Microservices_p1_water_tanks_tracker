@@ -66,14 +66,16 @@ class WaterTankFunctionality[T](SQLAlchemyRepository):
         self.session = session
 
     #function sfor that watertank functionality and below    
-    def get_specific_attr(self,tank_tag:str,attr_name: str):
+    async def get_specific_attr(self,tank_tag:str,attr_name: str):
         try:
-            return getattr(self.get(tank_tag),attr_name)  
+            return  getattr(await self.get(tank_tag),attr_name)  
         except:
             return None   
 
     #--------------- SELECT -------------------
     async def get(self,tank_tag:str)->Optional[T]:
+        ''' get by tank_tag
+        '''
         query = select(self.model).where(getattr(self.model,'tank_tag')==tank_tag)
         result = await self.session.scalar(query)
         return result    

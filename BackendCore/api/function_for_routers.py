@@ -66,6 +66,6 @@ async def switch_specific_attr(repo:SQLAlchemyRepository,tank_tag:str,attr_name:
     if curr_value is None:
             return None
     next_val = 0 if curr_value == 1 else 1
-    repo.update(tank_tag,attr_name,next_val)
+    await repo.update(tank_tag,attr_name,next_val)
     #repo.session.commit()
     return {'tank_tag':tank_tag,'old_value':curr_value,'next_value':next_val}

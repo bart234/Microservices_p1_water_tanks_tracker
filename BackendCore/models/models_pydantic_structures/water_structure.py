@@ -11,11 +11,12 @@ class WaterTankFeatures(BaseModel):
     tank_tag:str
     autofill_service:bool =False
     sms_service: bool =False
+    email_service: bool =False
     logger_service:bool =False
     water_tank_power: bool = False
     valve_status: bool = False
-    details_sms_service_contact: bool = False
-    details_email_service_contact: bool = False
+    details_sms_service_contact: str | None = None
+    details_email_service_contact: str | None = None
 
     def __eq__(self, other):
         if self.tank_tag == other.tank_tag and self.autofill_service == other.autofill_service and \
