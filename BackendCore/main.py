@@ -15,7 +15,7 @@ from BackendCore.settings.db_setting import DATABASE_URL
 from sqlalchemy.ext.asyncio import create_async_engine
 def prepare_app(db_conn_string,
                 enable_kafka:bool =True,
-                test_engine:bool=False):
+                test_engine:bool=False)-> FastAPI:
     ''' it return yield so have tobe use in context manager
     '''
     

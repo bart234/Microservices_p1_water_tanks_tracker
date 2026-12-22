@@ -25,11 +25,12 @@ class Mapper_TankFeatures:
         db_obj=db_TanksFeatures(tank_tag=data_in.tank_tag,
                                 autofill_service=1 if data_in.autofill_service else 0,
                                 sms_service=1 if data_in.sms_service else 0,
+                                email_service=1 if data_in.email_service else 0,
+                                logger_service=1 if data_in.logger_service else 0,
                                 water_tank_power=1 if data_in.water_tank_power else 0,
                                 valve_status=1 if data_in.valve_status else 0,
-                                logger_service=1 if data_in.logger_service else 0,
-                                details_sms_service_contact=1 if data_in.details_sms_service_contact else 0,
-                                details_email_service_contact=1 if data_in.details_email_service_contact else 0,
+                                details_sms_service_contact=  data_in.details_sms_service_contact if data_in.details_sms_service_contact else None,
+                                details_email_service_contact=data_in.details_email_service_contact if data_in.details_email_service_contact else None,
                                 )
         return db_obj
 
@@ -38,11 +39,12 @@ class Mapper_TankFeatures:
         dta_obj=WaterTankFeatures(tank_tag=data_in.tank_tag,
                                 autofill_service=bool(data_in.autofill_service),
                                 sms_service=bool(data_in.sms_service),
+                                email_service=bool(data_in.email_service),
+                                logger_service=bool(data_in.logger_service),
                                 water_tank_power=bool(data_in.water_tank_power),
                                 valve_status=bool(data_in.valve_status),
-                                logger_service=bool(data_in.logger_service),
-                                details_sms_service_contact=bool(data_in.details_sms_service_contact),
-                                details_email_service_contact=bool(data_in.details_email_service_contact),
+                                details_sms_service_contact=data_in.details_sms_service_contact,
+                                details_email_service_contact=data_in.details_email_service_contact,
                                 )
         return dta_obj
 
